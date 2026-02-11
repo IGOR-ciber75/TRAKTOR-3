@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Тракторец: внутренний голос (v1)</title>
+  <style>
+    :root{--bg:#0b0f14;--card:#111824;--muted:#8aa0b5;--text:#e7eef6;--accent:#38bdf8;--bad:#fb7185;--good:#34d399;}
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#07101a,#0b0f14 50%,#07101a);color:var(--text);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    .wrap{max-width:980px;margin:0 auto;padding:18px}
+    h1{font-size:18px;margin:0 0 10px}
+    .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+    .grid{display:grid;grid-template-columns:1fr;gap:12px}
+    @media(min-width:900px){.grid{grid-template-columns:1.05fr .95fr}}
+    .card{background:rgba(17,24,36,.9);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    button{border:1px solid rgba(255,255,255,.10);background:#0d1622;color:var(--text);padding:10px 12px;border-radius:12px;cursor:pointer}
+    button.primary{background:linear-gradient(180deg,rgba(56,189,248,.25),rgba(56,189,248,.08));border-color:rgba(56,189,248,.35)}
+    button.danger{background:linear-gradient(180deg,rgba(251,113,133,.22),rgba(251,113,133,.07));border-color:rgba(251,113,133,.35)}
+    button.ok{background:linear-gradient(180deg,rgba(52,211,153,.22),rgba(52,211,153,.07));border-color:rgba(52,211,153,.35)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    input[type="range"]{width:220px}
+    .k{color:var(--muted);font-size:12px}
+    .v{font-variant-numeric:tabular-nums}
+    .list{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+    .item{padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.06);background:rgba(0,0,0,.18)}
+    .itemTop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .itemTitle{font-size:14px}
+    .itemBtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .small{padding:7px 10px;border-radius:10px;font-size:13px}
+    .pill{display:inline-flex;gap:8px;align-items:center;padding:8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.14)}
+    .status{font-size:13px;color:var(--muted)}
+    .mono{color:var(--muted);font-size:12px}
+    textarea{width:100%;min-height:92px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.20);color:var(--text);padding:10px;resize:vertical}
+    .divider{height:1px;background:rgba(255,255,255,.06);margin:12px 0}
+    .note{color:var(--muted);font-size:12px}
+    .timer{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.4px}
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+    .warn{color:#fbbf24}
+    .oktxt{color:var(--good)}
+    .badtxt{color:var(--bad)}
+    a{color:var(--accent);text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Тракторец v1 — «внутренний голос»</h1>
+  <p class="sub">
+    Один файл HTML. Работает на телефоне в браузере (нужен HTTPS — GitHub Pages подойдёт).<br>
+    Идея: <b>свой голос</b> + <b>авто “теплее/мягче”</b> + <b>розовый шум (ползунок)</b>. Без второго слоя.
+  </p>
+
+  <div class="grid">
+    <!-- LEFT: content/record -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="k">Шаблоны для записи (вариант A)</div>
+          <div class="mono">Говори медленно, как будто думаешь. Без приказов и морали. Можно заменить на свои формулировки.</div>
+        </div>
+        <div class="pill">
+          <span class="k">Микрофон:</span>
+          <span id="micState" class="v warn">не запрошен</span>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <textarea id="templateBox"></textarea>
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <div class="row">
+            <button class="primary" id="useTemplatesBtn">Загрузить шаблоны</button>
+            <button id="clearAllBtn" class="danger">Очистить всё</button>
+          </div>
+          <div class="note">
+            Совет: записывай <b>3–5 фраз</b>. Этого достаточно.
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="k">Запись фразы</div>
+          <div class="status" id="recordHint">Выбери строку из шаблонов (или напиши свою) → нажми “Запись”.</div>
+        </div>
+        <div class="pill">
+          <span class="k">Фраза:</span>
+          <span id="phraseIndex" class="v">—</span>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <textarea id="onePhrase" placeholder="Одна короткая фраза (пример: «Сейчас спокойно.»)"></textarea>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="askMicBtn">Разрешить микрофон</button>
+        <button class="primary" id="recBtn">● Запись</button>
+        <button id="stopBtn" class="danger" disabled>■ Стоп</button>
+        <button id="addPhraseBtn" class="ok" disabled>＋ Добавить в список</button>
+      </div>
+      <div class="hint">
+        Если браузер ругается на микрофон — открой страницу именно по <b>https</b> (GitHub Pages) и в настройках сайта разреши микрофон.
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="k">Список фраз (можно переиграть/удалить)</div>
+      <div class="list" id="phraseList"></div>
+      <div class="note" style="margin-top:8px">
+        Нажми ▶ рядом с фразой — она проиграется через “трактор” (моно + тепло + компрессия + шум).
+      </div>
+    </div>
+
+    <!-- RIGHT: playback -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="k">Прослушивание</div>
+          <div class="status">Сеанс: повторяет фразы по кругу, с паузами. Тишина — часть эффекта.</div>
+        </div>
+        <div class="pill">
+          <span class="k">Таймер</span>
+          <span class="timer" id="timer">03:00</span>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;align-items:flex-end">
+        <div class="pill">
+          <div>
+            <div class="k">Голос</div>
+            <div class="v" id="voiceVal">60%</div>
+          </div>
+          <input id="voiceSlider" type="range" min="0" max="100" value="60" />
+        </div>
+
+        <div class="pill">
+          <div>
+            <div class="k">Теплее</div>
+            <div class="v" id="warmVal">40%</div>
+          </div>
+          <input id="warmSlider" type="range" min="0" max="100" value="40" />
+        </div>
+
+        <div class="pill">
+          <div>
+            <div class="k">Шум</div>
+            <div class="v" id="noiseVal">12%</div>
+          </div>
+          <input id="noiseSlider" type="range" min="0" max="60" value="12" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <div class="pill">
+          <span class="k">Пауза между фразами:</span>
+          <span class="v" id="gapVal">6.0с</span>
+          <input id="gapSlider" type="range" min="2" max="12" step="0.5" value="6" />
+        </div>
+        <div class="pill">
+          <span class="k">Длина сеанса:</span>
+          <span class="v" id="lenVal">3:00</span>
+          <input id="lenSlider" type="range" min="2" max="10" step="1" value="3" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="startSessionBtn">▶ Старт</button>
+        <button class="danger" id="stopSessionBtn" disabled>■ Стоп</button>
+        <button id="testToneBtn">🔊 Тест (шум)</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="k">После сеанса</div>
+      <div class="row" style="margin-top:10px">
+        <button class="ok small" id="feelBetterBtn" disabled>Стало спокойнее</button>
+        <button class="small" id="feelNeutralBtn" disabled>Нейтрально</button>
+        <button class="danger small" id="feelBadBtn" disabled>Не зашло</button>
+      </div>
+      <div class="hint" id="afterHint">Кнопки активируются после остановки сеанса.</div>
+
+      <div class="divider"></div>
+
+      <div class="k">Локальная статистика (в этом браузере)</div>
+      <div class="status" id="statsLine">—</div>
+
+      <div class="divider"></div>
+      <div class="note">
+        <b>Важно:</b> это демо “тракторца”. Оно не медицинский инструмент и не заменяет помощь специалиста.<br>
+        Технически: всё хранится локально в браузере (в памяти/LocalStorage). На iPhone Safari могут быть ограничения, на Android Chrome обычно ок.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- Templates (Variant A, short & neutral) ----------
+  const DEFAULT_TEMPLATES = [
+    "Сейчас есть желание закурить.",
+    "Я просто замечаю это ощущение.",
+    "Мне не нужно с этим бороться.",
+    "Я делаю спокойный вдох… и выдох.",
+    "Эта волна пройдёт."
+  ];
+
+  // ---------- UI ----------
+  const templateBox = document.getElementById('templateBox');
+  const useTemplatesBtn = document.getElementById('useTemplatesBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  const askMicBtn = document.getElementById('askMicBtn');
+  const micState = document.getElementById('micState');
+
+  const onePhrase = document.getElementById('onePhrase');
+  const recBtn = document.getElementById('recBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const addPhraseBtn = document.getElementById('addPhraseBtn');
+  const recordHint = document.getElementById('recordHint');
+  const phraseIndex = document.getElementById('phraseIndex');
+
+  const phraseList = document.getElementById('phraseList');
+
+  const voiceSlider = document.getElementById('voiceSlider');
+  const warmSlider  = document.getElementById('warmSlider');
+  const noiseSlider = document.getElementById('noiseSlider');
+  const gapSlider = document.getElementById('gapSlider');
+  const lenSlider = document.getElementById('lenSlider');
+
+  const voiceVal = document.getElementById('voiceVal');
+  const warmVal  = document.getElementById('warmVal');
+  const noiseVal = document.getElementById('noiseVal');
+  const gapVal = document.getElementById('gapVal');
+  const lenVal = document.getElementById('lenVal');
+
+  const startSessionBtn = document.getElementById('startSessionBtn');
+  const stopSessionBtn = document.getElementById('stopSessionBtn');
+  const testToneBtn = document.getElementById('testToneBtn');
+
+  const timerEl = document.getElementById('timer');
+  const feelBetterBtn = document.getElementById('feelBetterBtn');
+  const feelNeutralBtn = document.getElementById('feelNeutralBtn');
+  const feelBadBtn = document.getElementById('feelBadBtn');
+  const afterHint = document.getElementById('afterHint');
+
+  const statsLine = document.getElementById('statsLine');
+
+  // ---------- State ----------
+  let stream = null;
+  let mediaRecorder = null;
+  let recChunks = [];
+  let lastBlobUrl = null;
+  let lastBlob = null;
+
+  let phrases = []; // {id, text, blobUrl, blob, duration?}
+  let selectedTemplateLine = 0;
+
+  // Audio engine
+  let audioCtx = null;
+  let pinkNode = null;
+  let pinkGain = null;
+
+  let sessionRunning = false;
+  let sessionStopRequested = false;
+  let sessionTimerId = null;
+  let sessionEndsAt = 0;
+
+  // Local stats
+  const LS_KEY = 'tractor_stats_v1';
+  const LS_PHRASES = 'tractor_phrases_v1'; // metadata only; blobs can't be stored in LS reliably
+  // We'll keep phrases in-memory for this demo. (Storing audio in IndexedDB can be added later.)
+
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(sec/60)).padStart(2,'0');
+    const s = String(sec%60).padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  function updateSliderLabels() {
+    voiceVal.textContent = `${voiceSlider.value}%`;
+    warmVal.textContent = `${warmSlider.value}%`;
+    noiseVal.textContent = `${noiseSlider.value}%`;
+    gapVal.textContent = `${Number(gapSlider.value).toFixed(1)}с`;
+    lenVal.textContent = `${lenSlider.value}:00`;
+  }
+
+  function setMicState(text, cls) {
+    micState.textContent = text;
+    micState.className = `v ${cls||''}`.trim();
+  }
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+
+  // ---------- Pink Noise (continuous) ----------
+  function createPinkNoiseNode(ctx) {
+    const bufferSize = 2 * ctx.sampleRate;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i=0;i<bufferSize;i++){
+      const white = Math.random()*2-1;
+      b0 = 0.99886*b0 + white*0.0555179;
+      b1 = 0.99332*b1 + white*0.0750759;
+      b2 = 0.96900*b2 + white*0.1538520;
+      b3 = 0.86650*b3 + white*0.3104856;
+      b4 = 0.55000*b4 + white*0.5329522;
+      b5 = -0.7616*b5 - white*0.0168980;
+      const pink = b0+b1+b2+b3+b4+b5+b6 + white*0.5362;
+      b6 = white*0.115926;
+      data[i] = pink * 0.11;
+    }
+
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    node.loop = true;
+    return node;
+  }
+
+  function ensurePink() {
+    const ctx = ensureAudioCtx();
+    if (!pinkNode) {
+      pinkNode = createPinkNoiseNode(ctx);
+      pinkGain = ctx.createGain();
+      pinkGain.gain.value = 0.0;
+      pinkNode.connect(pinkGain).connect(ctx.destination);
+      pinkNode.start();
+    }
+  }
+
+  function setPinkLevelFromSlider() {
+    ensurePink();
+    // noiseSlider max is 60; map to 0..0.25 (safe range)
+    const n = Math.max(0, Math.min(60, Number(noiseSlider.value)));
+    const gain = (n/60) * 0.25;
+    pinkGain.gain.value = gain;
+  }
+
+  // ---------- Warmth mapping ----------
+  // One slider (0..100) controls:
+  // - lowpass cutoff (reduce harsh highs)
+  // - low-shelf boost (add body)
+  // - mild compression (less диктофонность)
+  function mapWarmth(w01) {
+    // lowpass: 12000 -> 6000
+    const lpHz = 12000 - (w01 * 6000);
+    // low-shelf gain: 0 -> +6 dB
+    const lowDb = 0 + (w01 * 6);
+    // compressor threshold slightly lower when warmer (more smoothing)
+    const thr = -18 - (w01 * 10); // -18 -> -28
+    return { lpHz, lowDb, thr };
+  }
+
+  // ---------- Playback: Tractor chain ----------
+  async function playBlobThroughTractor(blob, {voice=0.6, warmth=0.4}={}) {
+    const ctx = ensureAudioCtx();
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    ensurePink(); // keep noise running (level can be 0)
+    setPinkLevelFromSlider();
+
+    const arrayBuffer = await blob.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+
+    // Make mono (center)
+    const splitter = ctx.createChannelSplitter(2);
+    const merger = ctx.createChannelMerger(1);
+    source.connect(splitter);
+    splitter.connect(merger, 0, 0);
+    splitter.connect(merger, 1, 0);
+
+    // Warmth filters
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowshelf';
+    low.frequency.value = 180;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.7;
+
+    // Compressor
+    const comp = ctx.createDynamicsCompressor();
+    comp.ratio.value = 2.0;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.2;
+
+    // Voice gain
+    const g = ctx.createGain();
+
+    // Connect chain
+    merger.connect(low);
+    low.connect(lp);
+    lp.connect(comp);
+    comp.connect(g);
+    g.connect(ctx.destination);
+
+    // Apply params
+    const w01 = Math.max(0, Math.min(1, warmth));
+    const { lpHz, lowDb, thr } = mapWarmth(w01);
+    lp.frequency.value = lpHz;
+    low.gain.value = lowDb;
+    comp.threshold.value = thr;
+    g.gain.value = Math.max(0, Math.min(1, voice));
+
+    // Start
+    source.start();
+
+    return new Promise((resolve) => {
+      source.onended = () => {
+        try { source.disconnect(); } catch {}
+        resolve(true);
+      };
+    });
+  }
+
+  // ---------- Recording ----------
+  async function requestMic() {
+    try {
+      setMicState('запрос…', 'warn');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setMicState('разрешён', 'oktxt');
+      recordHint.textContent = 'Микрофон готов. Запиши фразу.';
+      return true;
+    } catch (e) {
+      console.error(e);
+      setMicState('нет доступа', 'badtxt');
+      recordHint.innerHTML = 'Нет доступа к микрофону. Нужен HTTPS (GitHub Pages) и разрешение для сайта.';
+      return false;
+    }
+  }
+
+  function startRecording() {
+    if (!stream) return;
+    recChunks = [];
+    mediaRecorder = new MediaRecorder(stream, { mimeType: pickMimeType() });
+
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) recChunks.push(ev.data);
+    };
+
+    mediaRecorder.onstop = () => {
+      const mime = mediaRecorder.mimeType || 'audio/webm';
+      const blob = new Blob(recChunks, { type: mime });
+      lastBlob = blob;
+
+      if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+      lastBlobUrl = URL.createObjectURL(blob);
+
+      addPhraseBtn.disabled = false;
+      recordHint.textContent = 'Запись готова. Нажми “Добавить в список” (или перезапиши).';
+    };
+
+    mediaRecorder.start();
+  }
+
+  function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+  }
+
+  function pickMimeType() {
+    // Prefer opus/webm on Android/Chrome
+    const candidates = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus',
+      'audio/ogg'
+    ];
+    for (const c of candidates) {
+      if (MediaRecorder.isTypeSupported(c)) return c;
+    }
+    return '';
+  }
+
+  // ---------- Phrases UI ----------
+  function renderPhrases() {
+    phraseList.innerHTML = '';
+    if (phrases.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'item';
+      empty.innerHTML = `<div class="status">Пока нет фраз. Запиши 3–5 коротких фраз и добавь их.</div>`;
+      phraseList.appendChild(empty);
+      startSessionBtn.disabled = true;
+      return;
+    }
+    startSessionBtn.disabled = false;
+
+    phrases.forEach((p, idx) => {
+      const el = document.createElement('div');
+      el.className = 'item';
+
+      const top = document.createElement('div');
+      top.className = 'itemTop';
+
+      const title = document.createElement('div');
+      title.className = 'itemTitle';
+      title.textContent = `${idx+1}. ${p.text}`;
+
+      const btns = document.createElement('div');
+      btns.className = 'itemBtns';
+
+      const playBtn = document.createElement('button');
+      playBtn.className = 'small primary';
+      playBtn.textContent = '▶';
+      playBtn.title = 'Проиграть (через трактор)';
+      playBtn.onclick = async () => {
+        try {
+          await ensureReadyForAudio();
+          const voice = Number(voiceSlider.value)/100;
+          const warmth = Number(warmSlider.value)/100;
+          await playBlobThroughTractor(p.blob, { voice, warmth });
+        } catch (e) { console.error(e); }
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'small danger';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Удалить';
+      delBtn.onclick = () => {
+        if (p.blobUrl) URL.revokeObjectURL(p.blobUrl);
+        phrases = phrases.filter(x => x.id !== p.id);
+        renderPhrases();
+      };
+
+      btns.appendChild(playBtn);
+      btns.appendChild(delBtn);
+
+      top.appendChild(title);
+      top.appendChild(btns);
+
+      el.appendChild(top);
+      phraseList.appendChild(el);
+    });
+  }
+
+  // ---------- Session loop ----------
+  async function ensureReadyForAudio() {
+    const ctx = ensureAudioCtx();
+    if (ctx.state === 'suspended') await ctx.resume();
+    ensurePink();
+    setPinkLevelFromSlider();
+  }
+
+  function enableAfterButtons(enabled) {
+    feelBetterBtn.disabled = !enabled;
+    feelNeutralBtn.disabled = !enabled;
+    feelBadBtn.disabled = !enabled;
+    afterHint.textContent = enabled ? 'Выбери ощущение — это просто отметка для тебя.' : 'Кнопки активируются после остановки сеанса.';
+  }
+
+  function updateTimerUI() {
+    const now = Date.now();
+    const left = Math.max(0, Math.ceil((sessionEndsAt - now)/1000));
+    timerEl.textContent = fmtTime(left);
+    if (left <= 0 && sessionRunning) stopSession();
+  }
+
+  async function startSession() {
+    if (sessionRunning) return;
+    if (phrases.length === 0) return;
+
+    await ensureReadyForAudio();
+
+    sessionRunning = true;
+    sessionStopRequested = false;
+    startSessionBtn.disabled = true;
+    stopSessionBtn.disabled = false;
+    enableAfterButtons(false);
+
+    // session length
+    const minutes = Number(lenSlider.value);
+    sessionEndsAt = Date.now() + minutes*60*1000;
+
+    if (sessionTimerId) clearInterval(sessionTimerId);
+    sessionTimerId = setInterval(updateTimerUI, 250);
+    updateTimerUI();
+
+    // loop through phrases until time ends or stop pressed
+    const gapSec = Number(gapSlider.value);
+
+    let i = 0;
+    while (sessionRunning && !sessionStopRequested) {
+      // time check
+      if (Date.now() >= sessionEndsAt) break;
+
+      const p = phrases[i % phrases.length];
+      const voice = Number(voiceSlider.value)/100;
+      const warmth = Number(warmSlider.value)/100;
+
+      // play phrase
+      try {
+        await playBlobThroughTractor(p.blob, { voice, warmth });
+      } catch (e) {
+        console.error(e);
+      }
+
+      // gap (silence) but keep noise
+      const until = Date.now() + gapSec*1000;
+      while (Date.now() < until) {
+        if (sessionStopRequested) break;
+        if (Date.now() >= sessionEndsAt) break;
+        await sleep(120);
+      }
+
+      i++;
+    }
+
+    stopSession();
+  }
+
+  function stopSession() {
+    if (!sessionRunning) return;
+    sessionStopRequested = true;
+    sessionRunning = false;
+
+    startSessionBtn.disabled = (phrases.length === 0);
+    stopSessionBtn.disabled = true;
+
+    if (sessionTimerId) {
+      clearInterval(sessionTimerId);
+      sessionTimerId = null;
+    }
+    timerEl.textContent = fmtTime(Number(lenSlider.value)*60);
+
+    enableAfterButtons(true);
+  }
+
+  function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+  // ---------- Stats ----------
+  function loadStats() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (!raw) return { better:0, neutral:0, bad:0, sessions:0 };
+      const s = JSON.parse(raw);
+      return { better:+s.better||0, neutral:+s.neutral||0, bad:+s.bad||0, sessions:+s.sessions||0 };
+    } catch {
+      return { better:0, neutral:0, bad:0, sessions:0 };
+    }
+  }
+  function saveStats(s) {
+    localStorage.setItem(LS_KEY, JSON.stringify(s));
+    renderStats();
+  }
+  function renderStats() {
+    const s = loadStats();
+    statsLine.textContent = `Сеансов: ${s.sessions} • Спокойнее: ${s.better} • Нейтрально: ${s.neutral} • Не зашло: ${s.bad}`;
+  }
+
+  // ---------- Events ----------
+  updateSliderLabels();
+  renderStats();
+  renderPhrases();
+
+  useTemplatesBtn.onclick = () => {
+    templateBox.value = DEFAULT_TEMPLATES.map((t,i)=>`${i+1}. ${t}`).join('\n');
+    recordHint.textContent = 'Шаблоны загружены. Скопируй одну строку в поле “Одна фраза”, затем записывай.';
+  };
+
+  clearAllBtn.onclick = () => {
+    if (!confirm('Очистить все фразы и шаблоны?')) return;
+    phrases.forEach(p => { if (p.blobUrl) URL.revokeObjectURL(p.blobUrl); });
+    phrases = [];
+    templateBox.value = '';
+    onePhrase.value = '';
+    addPhraseBtn.disabled = true;
+    recordHint.textContent = 'Очищено. Загрузить шаблоны и записать заново.';
+    renderPhrases();
+  };
+
+  askMicBtn.onclick = requestMic;
+
+  // Fast helper: tap on template lines -> copy to onePhrase
+  templateBox.addEventListener('click', () => {
+    const text = templateBox.value;
+    if (!text.trim()) return;
+
+    const start = templateBox.selectionStart;
+    const end = templateBox.selectionEnd;
+    const before = text.lastIndexOf('\n', start - 1) + 1;
+    const after = text.indexOf('\n', end);
+    const line = text.slice(before, after === -1 ? text.length : after).trim();
+    if (!line) return;
+
+    // remove leading "N. "
+    const cleaned = line.replace(/^\d+\.\s*/,'').trim();
+    if (cleaned) {
+      onePhrase.value = cleaned;
+      phraseIndex.textContent = cleaned.length ? 'готово' : '—';
+    }
+  });
+
+  recBtn.onclick = async () => {
+    if (!onePhrase.value.trim()) {
+      recordHint.textContent = 'Сначала введи одну короткую фразу.';
+      return;
+    }
+    if (!stream) {
+      const ok = await requestMic();
+      if (!ok) return;
+    }
+    addPhraseBtn.disabled = true;
+    stopBtn.disabled = false;
+    recBtn.disabled = true;
+
+    setMicState('запись…', 'warn');
+    recordHint.textContent = 'Идёт запись… говори спокойно, медленно.';
+    startRecording();
+  };
+
+  stopBtn.onclick = () => {
+    stopBtn.disabled = true;
+    recBtn.disabled = false;
+    setMicState('обработка…', 'warn');
+    stopRecording();
+    setTimeout(()=> setMicState('разрешён', 'oktxt'), 350);
+  };
+
+  addPhraseBtn.onclick = async () => {
+    if (!lastBlob) return;
+    const text = onePhrase.value.trim();
+    const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random());
+
+    // store in-memory
+    const blobUrl = lastBlobUrl; // keep for potential future usage
+    phrases.push({ id, text, blob: lastBlob, blobUrl });
+
+    // reset last record
+    lastBlob = null;
+    lastBlobUrl = null;
+    addPhraseBtn.disabled = true;
+
+    recordHint.textContent = 'Фраза добавлена. Запиши следующую (или стартуй сеанс).';
+    renderPhrases();
+
+    // make sure audio chain is ready once user interacted
+    try { await ensureReadyForAudio(); } catch {}
+  };
+
+  // Sliders
+  [voiceSlider, warmSlider, noiseSlider, gapSlider, lenSlider].forEach(el => {
+    el.addEventListener('input', () => {
+      updateSliderLabels();
+      if (el === noiseSlider) setPinkLevelFromSlider();
+      if (el === lenSlider) timerEl.textContent = fmtTime(Number(lenSlider.value)*60);
+    });
+  });
+
+  startSessionBtn.onclick = startSession;
+  stopSessionBtn.onclick = stopSession;
+
+  testToneBtn.onclick = async () => {
+    await ensureReadyForAudio();
+    // quick: toggle noise audible for 2 sec
+    const prev = Number(noiseSlider.value);
+    if (prev === 0) noiseSlider.value = 12;
+    updateSliderLabels();
+    setPinkLevelFromSlider();
+
+    testToneBtn.disabled = true;
+    setTimeout(() => { testToneBtn.disabled = false; }, 900);
+
+    // if it was zero, return to zero after test
+    if (prev === 0) {
+      setTimeout(() => {
+        noiseSlider.value = 0;
+        updateSliderLabels();
+        setPinkLevelFromSlider();
+      }, 2000);
+    }
+  };
+
+  // After-session feedback buttons
+  function bumpStat(kind) {
+    const s = loadStats();
+    s.sessions += 1;
+    if (kind === 'better') s.better += 1;
+    if (kind === 'neutral') s.neutral += 1;
+    if (kind === 'bad') s.bad += 1;
+    saveStats(s);
+    enableAfterButtons(false);
+    afterHint.textContent = 'Отметка сохранена. Можно запускать следующий сеанс.';
+  }
+
+  feelBetterBtn.onclick = () => bumpStat('better');
+  feelNeutralBtn.onclick = () => bumpStat('neutral');
+  feelBadBtn.onclick = () => bumpStat('bad');
+
+  // init timer UI
+  timerEl.textContent = fmtTime(Number(lenSlider.value)*60);
+
+  // initial templates
+  templateBox.value = DEFAULT_TEMPLATES.map((t,i)=>`${i+1}. ${t}`).join('\n');
+
+})();
+</script>
+</body>
+</html>
